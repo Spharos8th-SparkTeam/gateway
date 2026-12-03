@@ -24,6 +24,11 @@ spring:
               predicates:
                 - Path=/api/v1/products/**
 
+            - id: purchase-delivery-service
+              uri: lb://BACKEND-PURCHASE-DELIVERY
+              predicates:
+                - Path=/api/v1/orders/**,/api/v1/cancel-reasons/**
+
 eureka:
   client:
     register-with-eureka: true

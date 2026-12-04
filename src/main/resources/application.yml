@@ -3,41 +3,105 @@ server:
 
 spring:
   application:
-    name: Gateway
+    name: gateway
   cloud:
+    service-registry:
+      auto-registration:
+        fail-fast: false
     gateway:
       server:
         webflux:
           discovery:
             locator:
-              enabled: true
-              lower-case-service-id: true
-              include-expression: "serviceId != 'GATEWAY' and serviceId != 'EUREKA-SERVER'"
+              # /{serviceId}/** 를 열면 인증 필터를 우회하는 경로가 생긴다.
+              enabled: false
           routes:
-            - id: member-service
-              uri: lb://MEMBER-SERVICE
+            - id: user-service
+              uri: lb://user-service
               predicates:
-                - Path=/auth/**,/product/**
+                - Path=/user-service/api/**
+              filters:
+                - StripPrefix=1
 
-            - id: product-service
-              uri: lb://BACKEND-PRODUCT
+            - id: user-service-api
+              uri: lb://user-service
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/users/**,/api/v1/email/**,/api/v1/terms/**
+
+            - id: backend-product
+              uri: lb://backend-product
+              predicates:
+                - Path=/backend-product/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-product-api
+              uri: lb://backend-product
               predicates:
                 - Path=/api/v1/products/**
 
-            - id: purchase-delivery-service
-              uri: lb://BACKEND-PURCHASE-DELIVERY
+            - id: backend-purchase-delivery
+              uri: lb://backend-purchase-delivery
+              predicates:
+                - Path=/backend-purchase-delivery/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-purchase-delivery-api
+              uri: lb://backend-purchase-delivery
               predicates:
                 - Path=/api/v1/orders/**,/api/v1/cancel-reasons/**
+
+            - id: backend-chat
+              uri: lb://backend-chat
+              predicates:
+                - Path=/backend-chat/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-chat-api
+              uri: lb://backend-chat
+              predicates:
+                - Path=/api/v1/chats/**
+
+            - id: backend-payment
+              uri: lb://backend-payment
+              predicates:
+                - Path=/backend-payment/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-payment-api
+              uri: lb://backend-payment
+              predicates:
+                - Path=/api/v1/payments/**
 
 eureka:
   client:
     register-with-eureka: true
     fetch-registry: true
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+# 통합 UI는 SwaggerUiConfiguration 이 제공한다.
 springdoc:
+  api-docs:
+    enabled: false
   swagger-ui:
-    path: /index.html
-    disable-swagger-default-url: true
-    validator-url: none
+    enabled: false
+
+# 회원 서비스와 같은 HS256 비밀이다. 값은 Base64다.
+# 내부 토큰 비밀은 액세스 토큰 비밀과 달라야 한다.
+gateway:
+  auth:
+    access-token-secret: ${JWT_SECRET_BASE64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+    internal-token-secret: ${GATEWAY_INTERNAL_TOKEN_SECRET:ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=}
+    issuer: ${JWT_ISSUER:}
+    audience: ${JWT_AUDIENCE:}
+    internal-token-ttl: 60s

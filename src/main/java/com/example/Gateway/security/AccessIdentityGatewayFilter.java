@@ -23,6 +23,7 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 	private static final Logger log = LoggerFactory.getLogger(AccessIdentityGatewayFilter.class);
 
 	public static final String MEMBER_ID_HEADER = "X-Member-Id";
+	public static final String MEMBER_UUID_HEADER = "X-Member-UUID";
 	public static final String INTERNAL_TOKEN_HEADER = "X-Internal-Token";
 	private static final String BEARER_PREFIX = "Bearer ";
 	private static final Set<String> SERVICE_PREFIXES = Set.of(
@@ -154,12 +155,14 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 		ServerHttpRequest request = exchange.getRequest().mutate()
 				.headers(headers -> {
 					headers.remove(MEMBER_ID_HEADER);
+					headers.remove(MEMBER_UUID_HEADER);
 					headers.remove("X-User-Id");
 					headers.remove("X-Account-Id");
 					headers.remove("X-User-UUID");
 					headers.remove(INTERNAL_TOKEN_HEADER);
 					if (memberId != null) {
 						headers.set(MEMBER_ID_HEADER, memberId);
+						headers.set(MEMBER_UUID_HEADER, memberId);
 						headers.set(INTERNAL_TOKEN_HEADER, internalToken);
 					}
 				})

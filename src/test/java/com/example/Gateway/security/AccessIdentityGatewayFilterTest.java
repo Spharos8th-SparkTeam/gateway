@@ -82,6 +82,21 @@ class AccessIdentityGatewayFilterTest {
 	}
 
 	@Test
+	void publishedNoticeDoesNotRequireAccessToken() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/v1/notices").build());
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		filter.filter(exchange, next -> {
+			forwarded.set(next);
+			return Mono.empty();
+		}).block();
+
+		assertThat(forwarded.get()).isNotNull();
+		assertThat(exchange.getResponse().getStatusCode()).isNull();
+	}
+
+	@Test
 	void revokedTokenIsUnauthorized() {
 		String token = accessToken("revoked-token");
 		MockServerWebExchange exchange = MockServerWebExchange.from(

@@ -31,7 +31,15 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 			"/backend-product",
 			"/backend-purchase-delivery",
 			"/backend-chat",
-			"/backend-payment");
+			"/backend-payment",
+			"/backend-settlement",
+			"/backend-alarm",
+			"/backend-review",
+			"/backend-support",
+			"/backend-moderation",
+			"/backend-membership",
+			"/backend-admin",
+			"/backend-utility");
 
 	private final GatewayTokenCodec tokenCodec;
 	private final RevokedAccessTokenLookup revokedAccessTokenLookup;
@@ -98,7 +106,10 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 	private static boolean isPublicPost(String path) {
 		return "/api/v1/auth/signup".equals(path)
 				|| "/api/v1/auth/login".equals(path)
-				|| "/api/v1/email/verifications".equals(path);
+				|| "/api/v1/email/verifications".equals(path)
+				|| "/api/v1/admin/login".equals(path)
+				|| "/api/v1/admin/email/verifications".equals(path)
+				|| "/api/v1/admin/accounts".equals(path);
 	}
 
 	private static boolean isPublicGet(String path) {
@@ -107,7 +118,15 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 				|| "/api/v1/products".equals(path)
 				|| path.startsWith("/api/v1/products/")
 				|| "/api/v1/cancel-reasons".equals(path)
-				|| path.startsWith("/api/v1/cancel-reasons/");
+				|| path.startsWith("/api/v1/cancel-reasons/")
+				|| "/api/v1/notices".equals(path)
+				|| path.startsWith("/api/v1/notices/")
+				|| "/api/v1/faqs".equals(path)
+				|| path.startsWith("/api/v1/faqs/")
+				|| "/api/v1/prohibited-items".equals(path)
+				|| path.startsWith("/api/v1/prohibited-items/")
+				|| "/api/v1/membership-plans".equals(path)
+				|| path.startsWith("/api/v1/membership-plans/");
 	}
 
 	private static boolean isPublicInfrastructure(String path) {

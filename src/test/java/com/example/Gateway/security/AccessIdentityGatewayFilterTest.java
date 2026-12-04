@@ -75,6 +75,7 @@ class AccessIdentityGatewayFilterTest {
 
 		HttpHeaders headers = forwarded.get().getRequest().getHeaders();
 		assertThat(headers.getFirst(AccessIdentityGatewayFilter.MEMBER_ID_HEADER)).isEqualTo(MEMBER_ID);
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.MEMBER_UUID_HEADER)).isEqualTo(MEMBER_ID);
 		assertThat(headers.getFirst(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER)).isNotBlank();
 		assertThat(headers.getFirst(HttpHeaders.AUTHORIZATION)).isEqualTo("Bearer " + token);
 		assertThat(tokenCodec.parseAccessToken(token).memberId()).isEqualTo(MEMBER_ID);

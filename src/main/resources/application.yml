@@ -76,6 +76,102 @@ spring:
               predicates:
                 - Path=/api/v1/payments/**
 
+            - id: backend-settlement
+              uri: lb://backend-settlement
+              predicates:
+                - Path=/backend-settlement/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-settlement-api
+              uri: lb://backend-settlement
+              predicates:
+                - Path=/api/v1/settlements/**
+
+            - id: backend-alarm
+              uri: lb://backend-alarm
+              predicates:
+                - Path=/backend-alarm/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-alarm-api
+              uri: lb://backend-alarm
+              predicates:
+                - Path=/api/v1/notifications/**
+
+            - id: backend-review
+              uri: lb://backend-review
+              predicates:
+                - Path=/backend-review/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-review-api
+              uri: lb://backend-review
+              predicates:
+                - Path=/api/v1/reviews/**
+
+            - id: backend-support
+              uri: lb://backend-support
+              predicates:
+                - Path=/backend-support/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-support-api
+              uri: lb://backend-support
+              predicates:
+                - Path=/api/v1/notices/**,/api/v1/faqs/**,/api/v1/inquiries/**,/api/v1/prohibited-items/**
+
+            - id: backend-moderation
+              uri: lb://backend-moderation
+              predicates:
+                - Path=/backend-moderation/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-moderation-api
+              uri: lb://backend-moderation
+              predicates:
+                - Path=/api/v1/reports/**
+
+            - id: backend-membership
+              uri: lb://backend-membership
+              predicates:
+                - Path=/backend-membership/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-membership-api
+              uri: lb://backend-membership
+              predicates:
+                - Path=/api/v1/memberships/**,/api/v1/membership-plans/**
+
+            - id: backend-admin
+              uri: lb://backend-admin
+              predicates:
+                - Path=/backend-admin/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-admin-api
+              uri: lb://backend-admin
+              predicates:
+                - Path=/api/v1/admin/**
+
+            - id: backend-utility
+              uri: lb://backend-utility
+              predicates:
+                - Path=/backend-utility/api/**
+              filters:
+                - StripPrefix=1
+
+            - id: backend-utility-api
+              uri: lb://backend-utility
+              predicates:
+                - Path=/api/v1/translations/**
+
 eureka:
   client:
     register-with-eureka: true

@@ -82,6 +82,36 @@ class AccessIdentityGatewayFilterTest {
 	}
 
 	@Test
+	void cancelReasonsRequireLoginAndForwardMemberHeaders() {
+		String token = accessToken(null);
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/v1/cancel-reasons")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+						.build());
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		filter.filter(exchange, next -> {
+			forwarded.set(next);
+			return Mono.empty();
+		}).block();
+
+		HttpHeaders headers = forwarded.get().getRequest().getHeaders();
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.MEMBER_UUID_HEADER)).isEqualTo(MEMBER_ID);
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER)).isNotBlank();
+		assertThat(exchange.getResponse().getStatusCode()).isNull();
+	}
+
+	@Test
+	void cancelReasonsWithoutTokenAreUnauthorized() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/v1/cancel-reasons").build());
+
+		filter.filter(exchange, next -> Mono.empty()).block();
+
+		assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+	}
+
+	@Test
 	void publishedNoticeDoesNotRequireAccessToken() {
 		MockServerWebExchange exchange = MockServerWebExchange.from(
 				MockServerHttpRequest.get("/api/v1/notices").build());

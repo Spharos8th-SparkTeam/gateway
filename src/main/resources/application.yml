@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: gateway
+  config:
+    import:
+      - "optional:file:.env[.properties]"
   cloud:
     service-registry:
       auto-registration:

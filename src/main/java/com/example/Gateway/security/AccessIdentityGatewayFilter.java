@@ -117,8 +117,6 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 				|| path.startsWith("/api/v1/terms/")
 				|| "/api/v1/products".equals(path)
 				|| path.startsWith("/api/v1/products/")
-				|| "/api/v1/cancel-reasons".equals(path)
-				|| path.startsWith("/api/v1/cancel-reasons/")
 				|| "/api/v1/notices".equals(path)
 				|| path.startsWith("/api/v1/notices/")
 				|| "/api/v1/faqs".equals(path)

@@ -94,6 +94,9 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 			return false;
 		}
 		String businessPath = businessPath(path);
+		if (isChatWebSocketHandshake(request, businessPath)) {
+			return false;
+		}
 		if (HttpMethod.POST.equals(request.getMethod()) && isPublicPost(businessPath)) {
 			return false;
 		}
@@ -101,6 +104,14 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 			return false;
 		}
 		return true;
+	}
+
+	private static boolean isChatWebSocketHandshake(ServerHttpRequest request, String path) {
+		if (!"/ws".equals(path) && !path.startsWith("/ws/")) {
+			return false;
+		}
+		String upgrade = request.getHeaders().getFirst(HttpHeaders.UPGRADE);
+		return upgrade != null && "websocket".equalsIgnoreCase(upgrade);
 	}
 
 	private static boolean isPublicPost(String path) {

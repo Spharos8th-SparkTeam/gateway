@@ -67,6 +67,12 @@ spring:
               predicates:
                 - Path=/api/v1/chats/**
 
+            - id: backend-chat-websocket
+              uri: lb:ws://backend-chat
+              predicates:
+                - Path=/ws,/ws/**
+                - Header=Upgrade, (?i)websocket
+
             - id: backend-payment
               uri: lb://backend-payment
               predicates:

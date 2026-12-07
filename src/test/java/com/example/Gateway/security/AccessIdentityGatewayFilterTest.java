@@ -112,6 +112,38 @@ class AccessIdentityGatewayFilterTest {
 	}
 
 	@Test
+	void chatWebSocketHandshakeDropsSpoofedMemberHeader() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/ws")
+						.header(HttpHeaders.UPGRADE, "websocket")
+						.header(HttpHeaders.CONNECTION, "Upgrade")
+						.header(AccessIdentityGatewayFilter.MEMBER_UUID_HEADER, MEMBER_ID)
+						.header(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER, "spoofed")
+						.build());
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		filter.filter(exchange, next -> {
+			forwarded.set(next);
+			return Mono.empty();
+		}).block();
+
+		HttpHeaders headers = forwarded.get().getRequest().getHeaders();
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.MEMBER_UUID_HEADER)).isNull();
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER)).isNull();
+		assertThat(exchange.getResponse().getStatusCode()).isNull();
+	}
+
+	@Test
+	void chatWebSocketPathWithoutUpgradeRequiresAccessToken() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/ws").build());
+
+		filter.filter(exchange, next -> Mono.empty()).block();
+
+		assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+	}
+
+	@Test
 	void publishedNoticeDoesNotRequireAccessToken() {
 		MockServerWebExchange exchange = MockServerWebExchange.from(
 				MockServerHttpRequest.get("/api/v1/notices").build());

@@ -49,9 +49,32 @@ jobs:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
           IMAGE_TAG: ${{ github.run_number }}
+          JWT_SECRET_BASE64: ${{ secrets.JWT_SECRET_BASE64 }}
+          JWT_ISSUER: ${{ secrets.JWT_ISSUER }}
+          JWT_AUDIENCE: ${{ secrets.JWT_AUDIENCE }}
+          GATEWAY_INTERNAL_TOKEN_SECRET: ${{ secrets.GATEWAY_INTERNAL_TOKEN_SECRET_DEV }}
         run: |
           $ErrorActionPreference = "Continue"
           $PSNativeCommandUseErrorActionPreference = $false
+
+          $requiredEnv = @(
+            "DOCKER_USERNAME",
+            "DOCKER_PASSWORD",
+            "IMAGE_TAG",
+            "JWT_SECRET_BASE64",
+            "JWT_ISSUER",
+            "JWT_AUDIENCE",
+            "GATEWAY_INTERNAL_TOKEN_SECRET"
+          )
+
+          foreach ($name in $requiredEnv) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+
+            if ([string]::IsNullOrWhiteSpace($value)) {
+              Write-Error "Missing required environment variable: $name"
+              exit 1
+            }
+          }
 
           $image = "$env:DOCKER_USERNAME/gateway:$env:IMAGE_TAG"
 
@@ -76,7 +99,19 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
 
-          docker run -d --name gateway --restart unless-stopped --network spharos -p 8000:8000 -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka/ -e EUREKA_INSTANCE_PREFER_IP_ADDRESS=true $image
+          docker run -d `
+            --name gateway `
+            --restart unless-stopped `
+            --network spharos `
+            -p 8000:8000 `
+            -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka/ `
+            -e EUREKA_INSTANCE_PREFER_IP_ADDRESS=true `
+            -e JWT_SECRET_BASE64 `
+            -e JWT_ISSUER `
+            -e JWT_AUDIENCE `
+            -e GATEWAY_INTERNAL_TOKEN_SECRET `
+            $image
+          
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Check Gateway Container
@@ -93,18 +128,48 @@ jobs:
     steps:
       - name: Deploy to prod
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+          IMAGE_TAG: ${{ github.run_number }}
+          JWT_SECRET_BASE64: ${{ secrets.JWT_SECRET_BASE64 }}
+          JWT_ISSUER: ${{ secrets.JWT_ISSUER }}
+          JWT_AUDIENCE: ${{ secrets.JWT_AUDIENCE }}
+          GATEWAY_INTERNAL_TOKEN_SECRET: ${{ secrets.GATEWAY_INTERNAL_TOKEN_SECRET_PROD }}
+
         with:
           host: ${{ secrets.HOST_EC2 }}
           username: ubuntu
           key: ${{ secrets.EC2_KEY }}
           port: 22
+          envs: DOCKER_USERNAME,DOCKER_PASSWORD,IMAGE_TAG,JWT_SECRET_BASE64,JWT_ISSUER,JWT_AUDIENCE,GATEWAY_INTERNAL_TOKEN_SECRET
           script: |
             set -eu
 
-            IMAGE="${{ secrets.DOCKER_USERNAME }}/gateway:${{ github.run_number }}"
+            for name in \
+              DOCKER_USERNAME \
+              DOCKER_PASSWORD \
+              IMAGE_TAG \
+              JWT_SECRET_BASE64 \
+              JWT_ISSUER \
+              JWT_AUDIENCE \
+              GATEWAY_INTERNAL_TOKEN_SECRET
+            do
+              value="$(printenv "$name" || true)"
 
-            echo "${{ secrets.DOCKER_PASSWORD }}" | sudo docker login \
-              -u "${{ secrets.DOCKER_USERNAME }}" \
+              case "$value" in
+                *[![:space:]]*) ;;
+                *)
+                  echo "Missing required environment variable: $name" >&2
+                  exit 1
+                  ;;
+              esac
+            done
+
+            IMAGE="$DOCKER_USERNAME/gateway:$IMAGE_TAG"
+
+            echo "$DOCKER_PASSWORD" | sudo docker login \
+              -u "$DOCKER_USERNAME" \
               --password-stdin
 
             sudo docker pull "$IMAGE"
@@ -120,6 +185,10 @@ jobs:
               --network spharos \
               -p 8000:8000 \
               -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka/ \
+              -e JWT_SECRET_BASE64="$JWT_SECRET_BASE64" \
+              -e JWT_ISSUER="$JWT_ISSUER" \
+              -e JWT_AUDIENCE="$JWT_AUDIENCE" \
+              -e GATEWAY_INTERNAL_TOKEN_SECRET="$GATEWAY_INTERNAL_TOKEN_SECRET" \
               "$IMAGE"
 
             test "$(sudo docker inspect -f '{{.State.Running}}' gateway)" = true

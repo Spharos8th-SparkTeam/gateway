@@ -11,6 +11,7 @@ import reactor.core.publisher.Mono;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -226,6 +227,57 @@ class AccessIdentityGatewayFilterTest {
 		filter.filter(exchange, next -> Mono.empty()).block();
 
 		assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+	}
+
+	@Test
+	void publicProfileDoesNotRequireAccessTokenWithOrWithoutServicePrefix() {
+		for (String path : List.of(
+				"/api/v1/users/" + MEMBER_ID + "/public-profile",
+				"/user-service/api/v1/users/" + MEMBER_ID + "/public-profile",
+				"/api/v1/users/" + MEMBER_ID.toUpperCase() + "/public-profile")) {
+			MockServerWebExchange exchange = MockServerWebExchange.from(
+					MockServerHttpRequest.get(path)
+							.header(AccessIdentityGatewayFilter.MEMBER_ID_HEADER, "spoofed")
+							.build());
+			AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+			filter.filter(exchange, next -> {
+				forwarded.set(next);
+				return Mono.empty();
+			}).block();
+
+			assertThat(forwarded.get()).isNotNull();
+			assertThat(forwarded.get().getRequest().getHeaders()
+					.getFirst(AccessIdentityGatewayFilter.MEMBER_ID_HEADER)).isNull();
+			assertThat(exchange.getResponse().getStatusCode()).isNull();
+		}
+	}
+
+	@Test
+	void ownProfileUpdateAndWithdrawalWithoutTokenAreUnauthorized() {
+		List<MockServerHttpRequest> requests = List.of(
+				MockServerHttpRequest.get("/api/v1/users/" + MEMBER_ID).build(),
+				MockServerHttpRequest.get("/user-service/api/v1/users/" + MEMBER_ID).build(),
+				MockServerHttpRequest.patch("/api/v1/users/" + MEMBER_ID).build(),
+				MockServerHttpRequest.patch("/user-service/api/v1/users/" + MEMBER_ID).build(),
+				MockServerHttpRequest.delete("/api/v1/users/" + MEMBER_ID).build(),
+				MockServerHttpRequest.delete("/user-service/api/v1/users/" + MEMBER_ID).build(),
+				MockServerHttpRequest.get("/api/v1/users/public-profile").build(),
+				MockServerHttpRequest.get("/api/v1/users/" + MEMBER_ID + "/public-profile/extra").build(),
+				MockServerHttpRequest.get("/user-service/api/v1/users/not-a-uuid/public-profile").build(),
+				MockServerHttpRequest.post("/api/v1/users/" + MEMBER_ID + "/public-profile").build());
+		for (MockServerHttpRequest request : requests) {
+			MockServerWebExchange exchange = MockServerWebExchange.from(request);
+			AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+			filter.filter(exchange, next -> {
+				forwarded.set(next);
+				return Mono.empty();
+			}).block();
+
+			assertThat(forwarded.get()).isNull();
+			assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+		}
 	}
 
 	@Test

@@ -16,6 +16,7 @@ import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 @Component
 public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
@@ -26,6 +27,8 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 	public static final String MEMBER_UUID_HEADER = "X-Member-UUID";
 	public static final String INTERNAL_TOKEN_HEADER = "X-Internal-Token";
 	private static final String BEARER_PREFIX = "Bearer ";
+	private static final Pattern PUBLIC_MEMBER_PROFILE = Pattern.compile(
+			"^/api/v1/users/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/public-profile$");
 	private static final Set<String> SERVICE_PREFIXES = Set.of(
 			"/user-service",
 			"/backend-product",
@@ -135,7 +138,8 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 				|| "/api/v1/prohibited-items".equals(path)
 				|| path.startsWith("/api/v1/prohibited-items/")
 				|| "/api/v1/membership-plans".equals(path)
-				|| path.startsWith("/api/v1/membership-plans/");
+				|| path.startsWith("/api/v1/membership-plans/")
+				|| PUBLIC_MEMBER_PROFILE.matcher(path).matches();
 	}
 
 	private static boolean isPublicInfrastructure(String path) {

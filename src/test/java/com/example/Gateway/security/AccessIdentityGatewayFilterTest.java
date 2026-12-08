@@ -44,6 +44,91 @@ class AccessIdentityGatewayFilterTest {
 	}
 
 	@Test
+	void passwordResetWithoutTokenPassesFilter() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.post("/api/v1/auth/password/reset")
+						.header(AccessIdentityGatewayFilter.MEMBER_ID_HEADER, MEMBER_ID)
+						.header(AccessIdentityGatewayFilter.MEMBER_UUID_HEADER, MEMBER_ID)
+						.header(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER, "spoofed")
+						.build());
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		filter.filter(exchange, next -> {
+			forwarded.set(next);
+			return Mono.empty();
+		}).block();
+
+		HttpHeaders headers = forwarded.get().getRequest().getHeaders();
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.MEMBER_ID_HEADER)).isNull();
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.MEMBER_UUID_HEADER)).isNull();
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER)).isNull();
+		assertThat(exchange.getResponse().getStatusCode()).isNull();
+	}
+
+	@Test
+	void passwordChangeWithoutTokenIsUnauthorized() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.patch("/api/v1/auth/password").build());
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		filter.filter(exchange, next -> {
+			forwarded.set(next);
+			return Mono.empty();
+		}).block();
+
+		assertThat(forwarded.get()).isNull();
+		assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+	}
+
+	@Test
+	void servicePrefixesKeepPasswordResetPublicAndPasswordChangeProtected() {
+		String[] prefixes = {
+				"/user-service",
+				"/backend-product",
+				"/backend-purchase-delivery",
+				"/backend-chat",
+				"/backend-payment",
+				"/backend-settlement",
+				"/backend-alarm",
+				"/backend-review",
+				"/backend-support",
+				"/backend-moderation",
+				"/backend-membership",
+				"/backend-admin",
+				"/backend-utility"
+		};
+		for (String prefix : prefixes) {
+			String resetPath = prefix + "/api/v1/auth/password/reset";
+			String changePath = prefix + "/api/v1/auth/password";
+			assertThat(AccessIdentityGatewayFilter.businessPath(resetPath))
+					.isEqualTo("/api/v1/auth/password/reset");
+			assertThat(AccessIdentityGatewayFilter.businessPath(changePath))
+					.isEqualTo("/api/v1/auth/password");
+
+			MockServerWebExchange resetExchange = MockServerWebExchange.from(
+					MockServerHttpRequest.post(resetPath).build());
+			AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+			filter.filter(resetExchange, next -> {
+				forwarded.set(next);
+				return Mono.empty();
+			}).block();
+			assertThat(forwarded.get()).as(resetPath).isNotNull();
+			assertThat(resetExchange.getResponse().getStatusCode()).as(resetPath).isNull();
+
+			MockServerWebExchange changeExchange = MockServerWebExchange.from(
+					MockServerHttpRequest.patch(changePath).build());
+			AtomicReference<ServerWebExchange> blocked = new AtomicReference<>();
+			filter.filter(changeExchange, next -> {
+				blocked.set(next);
+				return Mono.empty();
+			}).block();
+			assertThat(blocked.get()).as(changePath).isNull();
+			assertThat(changeExchange.getResponse().getStatusCode()).as(changePath)
+					.isEqualTo(HttpStatus.UNAUTHORIZED);
+		}
+	}
+
+	@Test
 	void protectedRequestWithoutTokenIsUnauthorized() {
 		MockServerWebExchange exchange = MockServerWebExchange.from(
 				MockServerHttpRequest.get("/api/v1/users/" + MEMBER_ID).build());

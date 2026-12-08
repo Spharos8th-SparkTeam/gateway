@@ -117,6 +117,7 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 	private static boolean isPublicPost(String path) {
 		return "/api/v1/auth/signup".equals(path)
 				|| "/api/v1/auth/login".equals(path)
+				|| "/api/v1/auth/password/reset".equals(path)
 				|| "/api/v1/email/verifications".equals(path)
 				|| "/api/v1/admin/login".equals(path)
 				|| "/api/v1/admin/email/verifications".equals(path)

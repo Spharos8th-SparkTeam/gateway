@@ -100,6 +100,10 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 		if (isChatWebSocketHandshake(request, businessPath)) {
 			return false;
 		}
+		// 소셜 가입·로그인은 회원 경로만 연다. businessPath는 다른 서비스 접두사도 지우므로 여기서 따로 본다.
+		if (HttpMethod.POST.equals(request.getMethod()) && isMemberSocialAuthPost(path)) {
+			return false;
+		}
 		if (HttpMethod.POST.equals(request.getMethod()) && isPublicPost(businessPath)) {
 			return false;
 		}
@@ -115,6 +119,22 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 		}
 		String upgrade = request.getHeaders().getFirst(HttpHeaders.UPGRADE);
 		return upgrade != null && "websocket".equalsIgnoreCase(upgrade);
+	}
+
+	private static boolean isMemberSocialAuthPost(String path) {
+		if (isSocialAuthPost(path)) {
+			return true;
+		}
+		String prefix = "/user-service";
+		if (path.startsWith(prefix + "/")) {
+			return isSocialAuthPost(path.substring(prefix.length()));
+		}
+		return false;
+	}
+
+	private static boolean isSocialAuthPost(String path) {
+		return "/api/v1/auth/social/signup".equals(path)
+				|| "/api/v1/auth/social/login".equals(path);
 	}
 
 	private static boolean isPublicPost(String path) {

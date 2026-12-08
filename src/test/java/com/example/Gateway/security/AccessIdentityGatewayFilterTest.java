@@ -67,6 +67,62 @@ class AccessIdentityGatewayFilterTest {
 	}
 
 	@Test
+	void socialSignupAndLoginWithoutTokenPassOnlyForMemberPaths() {
+		List<String> openPaths = List.of(
+				"/api/v1/auth/social/signup",
+				"/api/v1/auth/social/login",
+				"/user-service/api/v1/auth/social/signup",
+				"/user-service/api/v1/auth/social/login",
+				"/api/v1/auth/social/login/");
+		for (String path : openPaths) {
+			MockServerWebExchange exchange = MockServerWebExchange.from(
+					MockServerHttpRequest.post(path)
+							.header(AccessIdentityGatewayFilter.MEMBER_ID_HEADER, "spoofed")
+							.header(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER, "spoofed")
+							.build());
+			AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+			filter.filter(exchange, next -> {
+				forwarded.set(next);
+				return Mono.empty();
+			}).block();
+
+			assertThat(forwarded.get()).as(path).isNotNull();
+			assertThat(forwarded.get().getRequest().getHeaders()
+					.getFirst(AccessIdentityGatewayFilter.MEMBER_ID_HEADER)).as(path).isNull();
+			assertThat(forwarded.get().getRequest().getHeaders()
+					.getFirst(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER)).as(path).isNull();
+			assertThat(exchange.getResponse().getStatusCode()).as(path).isNull();
+		}
+
+		List<MockServerHttpRequest> closed = List.of(
+				MockServerHttpRequest.post("/backend-product/api/v1/auth/social/login").build(),
+				MockServerHttpRequest.post("/backend-chat/api/v1/auth/social/signup").build(),
+				MockServerHttpRequest.post("/backend-payment/api/v1/auth/social/login").build(),
+				MockServerHttpRequest.get("/api/v1/auth/social/login").build(),
+				MockServerHttpRequest.get("/user-service/api/v1/auth/social/signup").build(),
+				MockServerHttpRequest.patch("/api/v1/auth/social/login").build(),
+				MockServerHttpRequest.delete("/user-service/api/v1/auth/social/login").build(),
+				MockServerHttpRequest.post("/api/v1/auth/social/logout").build(),
+				MockServerHttpRequest.post("/api/v1/auth/social/login/extra").build(),
+				MockServerHttpRequest.post("/user-service/api/v1/auth/social/signup/extra").build());
+		for (MockServerHttpRequest request : closed) {
+			MockServerWebExchange exchange = MockServerWebExchange.from(request);
+			AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+			filter.filter(exchange, next -> {
+				forwarded.set(next);
+				return Mono.empty();
+			}).block();
+
+			assertThat(forwarded.get()).as(request.getMethod() + " " + request.getURI().getPath()).isNull();
+			assertThat(exchange.getResponse().getStatusCode())
+					.as(request.getMethod() + " " + request.getURI().getPath())
+					.isEqualTo(HttpStatus.UNAUTHORIZED);
+		}
+	}
+
+	@Test
 	void passwordChangeWithoutTokenIsUnauthorized() {
 		MockServerWebExchange exchange = MockServerWebExchange.from(
 				MockServerHttpRequest.patch("/api/v1/auth/password").build());

@@ -171,6 +171,63 @@ class AccessIdentityGatewayFilterTest {
 		assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 	}
 
+	@Test
+	void productWishesRequireAccessTokenAndForwardMemberHeaders() {
+		String token = accessToken(null);
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/v1/products/wishes")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+						.build());
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		filter.filter(exchange, next -> {
+			forwarded.set(next);
+			return Mono.empty();
+		}).block();
+
+		HttpHeaders headers = forwarded.get().getRequest().getHeaders();
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.MEMBER_UUID_HEADER)).isEqualTo(MEMBER_ID);
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER)).isNotBlank();
+		assertThat(exchange.getResponse().getStatusCode()).isNull();
+	}
+
+	@Test
+	void productWishesWithoutTokenAreUnauthorized() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/v1/products/wishes").build());
+
+		filter.filter(exchange, next -> Mono.empty()).block();
+
+		assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+	}
+
+	@Test
+	void publicProductEndpointsDoNotRequireAccessToken() {
+		MockServerWebExchange listExchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/v1/products").build());
+		AtomicReference<ServerWebExchange> listForwarded = new AtomicReference<>();
+
+		filter.filter(listExchange, next -> {
+			listForwarded.set(next);
+			return Mono.empty();
+		}).block();
+
+		assertThat(listForwarded.get()).isNotNull();
+		assertThat(listExchange.getResponse().getStatusCode()).isNull();
+
+		MockServerWebExchange detailExchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/v1/products/" + UUID.randomUUID()).build());
+		AtomicReference<ServerWebExchange> detailForwarded = new AtomicReference<>();
+
+		filter.filter(detailExchange, next -> {
+			detailForwarded.set(next);
+			return Mono.empty();
+		}).block();
+
+		assertThat(detailForwarded.get()).isNotNull();
+		assertThat(detailExchange.getResponse().getStatusCode()).isNull();
+	}
+
 	private static String accessToken(String tokenId) {
 		var builder = io.jsonwebtoken.Jwts.builder()
 				.subject(MEMBER_ID)

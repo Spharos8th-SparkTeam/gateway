@@ -228,6 +228,71 @@ class AccessIdentityGatewayFilterTest {
 		assertThat(detailExchange.getResponse().getStatusCode()).isNull();
 	}
 
+	@Test
+	void stripeWebhookDoesNotRequireAccessTokenAndKeepsSignatureAndBody() {
+		String signature = "t=1710000000,v1=test_signature";
+		String payload = "{\"id\":\"evt_test\",\"type\":\"checkout.session.completed\"}";
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.post("/api/v1/payments/webhooks/stripe")
+						.header("Stripe-Signature", signature)
+						.header(AccessIdentityGatewayFilter.MEMBER_UUID_HEADER, MEMBER_ID)
+						.header(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER, "spoofed")
+						.body(payload));
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		filter.filter(exchange, next -> {
+			forwarded.set(next);
+			return Mono.empty();
+		}).block();
+
+		HttpHeaders headers = forwarded.get().getRequest().getHeaders();
+		assertThat(headers.getFirst("Stripe-Signature")).isEqualTo(signature);
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.MEMBER_UUID_HEADER)).isNull();
+		assertThat(headers.getFirst(AccessIdentityGatewayFilter.INTERNAL_TOKEN_HEADER)).isNull();
+		assertThat(forwarded.get().getRequest().getBody()).isNotNull();
+		assertThat(exchange.getResponse().getStatusCode()).isNull();
+	}
+
+	@Test
+	void stripeWebhookViaServicePrefixDoesNotRequireAccessToken() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.post("/backend-payment/api/v1/payments/webhooks/stripe")
+						.header("Stripe-Signature", "t=1,v1=abc")
+						.body("{}"));
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		filter.filter(exchange, next -> {
+			forwarded.set(next);
+			return Mono.empty();
+		}).block();
+
+		assertThat(forwarded.get()).isNotNull();
+		assertThat(forwarded.get().getRequest().getHeaders().getFirst("Stripe-Signature"))
+				.isEqualTo("t=1,v1=abc");
+		assertThat(exchange.getResponse().getStatusCode()).isNull();
+	}
+
+	@Test
+	void paymentCreateWithoutTokenRemainsUnauthorized() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.post("/api/v1/payments")
+						.body("{\"tradeUuid\":\"" + UUID.randomUUID() + "\"}"));
+
+		filter.filter(exchange, next -> Mono.empty()).block();
+
+		assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+	}
+
+	@Test
+	void paymentDetailWithoutTokenRemainsUnauthorized() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/v1/payments/" + UUID.randomUUID()).build());
+
+		filter.filter(exchange, next -> Mono.empty()).block();
+
+		assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+	}
+
 	private static String accessToken(String tokenId) {
 		var builder = io.jsonwebtoken.Jwts.builder()
 				.subject(MEMBER_ID)

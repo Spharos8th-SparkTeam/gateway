@@ -124,6 +124,9 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 	}
 
 	private static boolean isPublicGet(String path) {
+		if ("/api/v1/products/wishes".equals(path)) {
+			return false;
+		}
 		return "/api/v1/terms".equals(path)
 				|| path.startsWith("/api/v1/terms/")
 				|| "/api/v1/products".equals(path)

@@ -144,7 +144,8 @@ public class AccessIdentityGatewayFilter implements GlobalFilter, Ordered {
 				|| "/api/v1/email/verifications".equals(path)
 				|| "/api/v1/admin/login".equals(path)
 				|| "/api/v1/admin/email/verifications".equals(path)
-				|| "/api/v1/admin/accounts".equals(path);
+				|| "/api/v1/admin/accounts".equals(path)
+				|| "/api/v1/payments/webhooks/stripe".equals(path);
 	}
 
 	private static boolean isPublicGet(String path) {

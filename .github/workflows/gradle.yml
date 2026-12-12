@@ -9,9 +9,7 @@ name: Java CI with Gradle
 
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "develop" ]
   # pull_request:
   #   types: [closed]
   #   branches: ["main", "develop"]
@@ -38,7 +36,7 @@ jobs:
 
   Deploy-Dev:
     needs: CI-CD
-    if: github.event_name == 'push'
+    if: github.ref_name == 'develop'
     # if: github.event.pull_request.base.ref == 'develop'
     runs-on: [self-hosted, Windows, X64]
 
